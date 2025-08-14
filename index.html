@@ -1,0 +1,303 @@
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Juego – Mecánica Industrial</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --panel:#111827; /* gray-900 */
+      --card:#1f2937; /* gray-800 */
+      --accent:#22d3ee; /* cyan-400 */
+      --accent2:#a78bfa; /* violet-400 */
+      --text:#f8fafc; /* slate-50 */
+      --muted:#cbd5e1; /* slate-300 */
+      --good:#10b981; /* emerald-500 */
+      --bad:#ef4444; /* red-500 */
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(135deg,var(--bg),#0b1224 60%);color:var(--text)}
+    .wrap{max-width:1000px;margin:0 auto;padding:24px}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .brand svg{width:36px;height:36px}
+    h1{font-size:24px;margin:0}
+    .panel{background:linear-gradient(180deg,var(--panel),#0c1221);border:1px solid rgba(255,255,255,.06);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+    .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.06)}
+    .chip{background:rgba(255,255,255,.06);padding:8px 12px;border-radius:999px;font-size:14px}
+    .btn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0b1020;border:none;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer;transition:transform .06s ease,opacity .2s}
+    .btn:hover{transform:translateY(-1px)}
+    .btn.secondary{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,.16)}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+    @media (max-width: 900px){.grid{grid-template-columns:1fr}}
+    .card{background:linear-gradient(180deg,var(--card),#1a2235);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:16px;min-height:140px}
+    .title{font-size:18px;margin:0 0 8px 0;color:var(--muted)}
+    .question{font-size:20px;margin:0 0 10px 0}
+    .options{display:grid;gap:10px;margin-top:10px}
+    .option{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);padding:10px;border-radius:10px;cursor:pointer}
+    .option:hover{background:rgba(255,255,255,.1)}
+    .answer{display:flex;gap:8px;margin-top:12px}
+    input[type="number"], input[type="text"], select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#0f1424;color:var(--text)}
+    .status{display:flex;align-items:center;gap:12px}
+    .bar{height:10px;background:rgba(255,255,255,.08);border-radius:999px;overflow:hidden}
+    .bar>span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%}
+    .badge{padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.08);font-size:13px}
+    .good{color:#052e22;background:rgba(16,185,129,.3)}
+    .bad{color:#3c0b0b;background:rgba(239,68,68,.3)}
+    .svgbox{display:flex;align-items:center;justify-content:center;background:#0b1020;border:1px dashed rgba(255,255,255,.15);border-radius:12px;min-height:220px}
+    .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .small{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 2v20M2 12h20"/>
+          <path d="M7 12a5 5 0 0 0 10 0 5 5 0 0 0-10 0z"/>
+        </svg>
+        <h1>Juego – Mecánica Industrial</h1>
+      </div>
+      <button id="btnStart" class="btn">Iniciar 6 Retos</button>
+    </header>
+
+    <div class="panel">
+      <div class="controls">
+        <span class="chip">Reto <b id="qIndex">0</b>/6</span>
+        <span class="chip">Puntaje: <b id="score">0</b></span>
+        <div class="status" style="margin-left:auto;gap:10px">
+          <span class="badge" id="timer">00:00</span>
+          <div class="bar" style="width:180px"><span id="barFill"></span></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <p class="title" id="qType">Tipo de reto</p>
+          <h2 class="question" id="qText">Presiona "Iniciar" para comenzar</h2>
+          <div id="qCanvas" class="svgbox" aria-label="zona visual"></div>
+          <div id="qInputs" class="options"></div>
+        </div>
+
+        <div class="card">
+          <p class="title">Progreso</p>
+          <div id="history" class="options"></div>
+          <div class="foot">
+            <span class="small">Consejo: lee bien el enunciado y usa unidades correctas.</span>
+            <button id="btnNext" class="btn secondary" disabled>Siguiente ▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --------- Utilidades ---------
+    const $ = (s)=>document.querySelector(s);
+    const $el = (tag, cls, html)=>{const n=document.createElement(tag); if(cls) n.className=cls; if(html!==undefined) n.innerHTML=html; return n;}
+    const rnd = (a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+
+    // --------- Banco de iconos SVG embebidos (sin dependencias) ---------
+    const ICONS = {
+      engranaje:`<svg viewBox="0 0 128 128" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4"><circle cx="64" cy="64" r="16" fill="currentColor"/><path d="M64 14l8 10 14-2 6 14 14 6-2 14 10 8-10 8 2 14-14 6-6 14-14-2-8 10-8-10-14 2-6-14-14-6 2-14-10-8 10-8-2-14 14-6 6-14 14 2z"/></svg>`,
+      correa:`<svg viewBox="0 0 160 100" width="160" height="100" fill="none" stroke="currentColor" stroke-width="4"><circle cx="40" cy="50" r="20"/><circle cx="120" cy="50" r="30"/><path d="M60 50 C90 10, 90 90, 90 50"/><path d="M60 50 C90 10, 90 90, 90 50" transform="scale(-1,1) translate(-180,0)"/></svg>`,
+      cadena:`<svg viewBox="0 0 160 100" width="160" height="100" fill="none" stroke="currentColor" stroke-width="4"><circle cx="40" cy="50" r="20"/><circle cx="120" cy="50" r="20"/><path d="M60 42 h40 M60 58 h40"/><rect x="70" y="36" width="20" height="28" rx="6"/></svg>`,
+      tornillo:`<svg viewBox="0 0 140 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4"><path d="M30 20 h80 l-10 15 H40z" fill="currentColor"/><rect x="50" y="35" width="40" height="60" rx="4"/><path d="M50 55 h40 M50 65 h40 M50 75 h40"/></svg>`,
+      rodamiento:`<svg viewBox="0 0 128 128" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4"><circle cx="64" cy="64" r="44"/><circle cx="64" cy="64" r="20"/><g><circle cx="64" cy="24" r="6"/><circle cx="96" cy="40" r="6"/><circle cx="104" cy="72" r="6"/><circle cx="88" cy="100" r="6"/><circle cx="64" cy="104" r="6"/><circle cx="40" cy="100" r="6"/><circle cx="24" cy="72" r="6"/><circle cx="32" cy="40" r="6"/></g></svg>`
+    };
+
+    // --------- Generadores de retos ---------
+    // Tipo A: Identificar elemento de máquina por imagen
+    function genRetoElemento(){
+      const elementos = [
+        {key:'engranaje', nombre:'Engranaje'},
+        {key:'correa', nombre:'Correa'},
+        {key:'cadena', nombre:'Cadena'},
+        {key:'tornillo', nombre:'Tornillo'},
+        {key:'rodamiento', nombre:'Rodamiento'}
+      ];
+      const pick = elementos[rnd(0, elementos.length-1)];
+      return {
+        tipo:'Identificación de elemento',
+        enunciado:'¿Qué elemento de máquina se muestra?',
+        render:()=>{ $('#qCanvas').innerHTML = ICONS[pick.key]; },
+        opciones: elementos.map(e=>e.nombre),
+        correcta: pick.nombre
+      };
+    }
+
+    // Tipo B: Cálculo de momento simple M = F * d
+    function genRetoMomento(){
+      // Configuraciones de sentido y posición para deducir signo
+      const casos = [
+        {lado:'derecha', sentido:'abajo', signo:'horario'},
+        {lado:'derecha', sentido:'arriba', signo:'antihorario'},
+        {lado:'izquierda', sentido:'abajo', signo:'antihorario'},
+        {lado:'izquierda', sentido:'arriba', signo:'horario'},
+      ];
+      const F = rnd(100,600); // N
+      const d = (rnd(10,50))/10; // 1.0..5.0 m
+      const c = casos[rnd(0,casos.length-1)];
+      const M = +(F*d).toFixed(2);
+      const svg = `<svg viewBox="0 0 400 180" width="100%" height="180" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="20" y1="120" x2="380" y2="120" stroke="rgba(255,255,255,.5)"/>
+        <circle cx="200" cy="120" r="6" fill="currentColor"/>
+        <text x="200" y="140" text-anchor="middle" font-size="12">Pivote</text>
+        ${c.lado==='derecha'?`<line x1="200" y1="120" x2="${200+Math.min(d*50,150)}" y2="120"/>`:`<line x1="200" y1="120" x2="${200-Math.min(d*50,150)}" y2="120"/>`}
+        ${c.lado==='derecha'?`<circle cx="${200+Math.min(d*50,150)}" cy="120" r="4" fill="currentColor"/>`:`<circle cx="${200-Math.min(d*50,150)}" cy="120" r="4" fill="currentColor"/>`}
+        ${c.lado==='derecha' && c.sentido==='abajo' ? `<path d="M${200+Math.min(d*50,150)} 90 v30"/>` : ''}
+        ${c.lado==='derecha' && c.sentido==='arriba' ? `<path d="M${200+Math.min(d*50,150)} 120 v-30"/>` : ''}
+        ${c.lado==='izquierda' && c.sentido==='abajo' ? `<path d="M${200-Math.min(d*50,150)} 90 v30"/>` : ''}
+        ${c.lado==='izquierda' && c.sentido==='arriba' ? `<path d="M${200-Math.min(d*50,150)} 120 v-30"/>` : ''}
+        <text x="20" y="20">F = ${F} N</text>
+        <text x="120" y="20">d = ${d} m</text>
+        <text x="260" y="20">F ${c.sentido} a la ${c.lado}</text>
+      </svg>`;
+      return {
+        tipo:'Momento de una fuerza',
+        enunciado:`Calcule el momento respecto al pivote. Use signo (+) para antihorario y (−) para horario.`,
+        render:()=>{ $('#qCanvas').innerHTML = svg; },
+        input:'number',
+        correcta: {valor:M, signo: c.signo}
+      };
+    }
+
+    // Tipo C: Leer escala y material en un bloque de título
+    function genRetoPlano(){
+      const materiales = ['Acero SAE 1020','Acero A36','Aluminio 6061','Polímero ABS','Acero Inox 304'];
+      const escalas = ['1:1','1:2','2:1','1:5','1:10'];
+      const pieza = ['Eje de transmisión','Soporte motor','Polea guía','Tapa de carcasa'][rnd(0,3)];
+      const mat = materiales[rnd(0,materiales.length-1)];
+      const esc = escalas[rnd(0,escalas.length-1)];
+      const fecha = new Date();
+      const dd = String(fecha.getDate()).padStart(2,'0');
+      const mm = String(fecha.getMonth()+1).padStart(2,'0');
+      const yy = String(fecha.getFullYear()).slice(-2);
+      const autor = ['J. Pérez','M. Gómez','A. Ríos','L. Salazar'][rnd(0,3)];
+      const svg = `<div style="width:100%;max-width:520px;margin:auto">
+        <div style="border:1px solid rgba(255,255,255,.25);border-radius:10px;overflow:hidden">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;background:rgba(255,255,255,.06);padding:10px">
+            <div><b>NOMBRE DEL PROYECTO</b><br/>${pieza}</div>
+            <div><b>FECHA</b><br/>${dd}/${mm}/${yy}</div>
+            <div><b>DIBUJÓ</b><br/>${autor}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;padding:10px;gap:8px">
+            <div><b>ESCALA</b><br/>${esc}</div>
+            <div><b>N° PLANO</b><br/>${rnd(1,199).toString().padStart(3,'0')}</div>
+            <div><b>MATERIAL</b><br/>${mat}</div>
+          </div>
+        </div>
+      </div>`;
+      return {
+        tipo:'Lectura de plano',
+        enunciado:'Lea el bloque de título y seleccione la ESCALA y el MATERIAL correctos.',
+        render:()=>{ $('#qCanvas').innerHTML = svg; },
+        opciones: { escala: ['1:1','1:2','2:1','1:5','1:10'], material: materiales },
+        correcta: { escala: esc, material: mat }
+      };
+    }
+
+    // --------- Motor del juego ---------
+    const RETOS = [];
+    function generarRonda(){
+      RETOS.length = 0;
+      // 6 retos: 2 de cada tipo
+      RETOS.push(genRetoElemento(), genRetoElemento(), genRetoMomento(), genRetoMomento(), genRetoPlano(), genRetoPlano());
+      // mezclar
+      for(let i=RETOS.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [RETOS[i],RETOS[j]]=[RETOS[j],RETOS[i]] }
+    }
+
+    let idx=0, score=0, timer=null, secs=0;
+    function startTimer(total=60){
+      clearInterval(timer); secs=total; updateTimer();
+      timer=setInterval(()=>{ secs--; updateTimer(); if(secs<=0){ clearInterval(timer); bloquear(); mostrarResultado(false,'Tiempo agotado'); } },1000);
+    }
+    function updateTimer(){ $('#timer').textContent = `00:${String(secs).padStart(2,'0')}`; $('#barFill').style.width = `${(100*secs/60).toFixed(0)}%`; }
+
+    function renderReto(){
+      const r = RETOS[idx];
+      $('#qIndex').textContent = (idx+1);
+      $('#qType').textContent = r.tipo;
+      $('#qText').textContent = r.enunciado;
+      $('#qCanvas').innerHTML = '';
+      $('#qInputs').innerHTML = '';
+      r.render();
+
+      // opciones/inputs según tipo
+      if(r.opciones && Array.isArray(r.opciones)){
+        r.opciones.forEach(op=>{
+          const btn = $el('button','option',op);
+          btn.onclick = ()=>verificar(op);
+          $('#qInputs').appendChild(btn);
+        });
+      } else if(r.input==='number'){
+        const inp = $el('input'); inp.type='number'; inp.placeholder='Momento en N·m (use signo)'; inp.step='0.01';
+        const sel = $el('select'); sel.innerHTML = '<option value="antihorario">Antihorario (+)</option><option value="horario">Horario (−)</option>';
+        const ok = $el('button','btn','Validar');
+        ok.onclick = ()=>verificar({valor: parseFloat(inp.value), signo: sel.value});
+        $('#qInputs').append(inp, sel, ok);
+      } else if(r.opciones && typeof r.opciones === 'object'){
+        // Reto de plano (dos selects)
+        const sel1 = $el('select'); r.opciones.escala.forEach(x=> sel1.appendChild(new Option(x,x)) );
+        const sel2 = $el('select'); r.opciones.material.forEach(x=> sel2.appendChild(new Option(x,x)) );
+        const ok = $el('button','btn','Validar');
+        ok.onclick = ()=>verificar({escala: sel1.value, material: sel2.value});
+        $('#qInputs').append($el('div','title','Escala:'), sel1, $el('div','title','Material:'), sel2, ok);
+      }
+
+      // estado
+      $('#btnNext').disabled = true;
+      startTimer(60);
+    }
+
+    function verificar(respuesta){
+      const r = RETOS[idx];
+      let correcto = false;
+      if(typeof r.correcta === 'string'){
+        correcto = (respuesta === r.correcta);
+      } else if(r.correcta && 'valor' in r.correcta){
+        // Tolerancia para número ±1%
+        const tol = Math.max(0.5, Math.abs(r.correcta.valor)*0.01);
+        correcto = Math.abs(respuesta.valor - r.correcta.valor) <= tol && respuesta.signo === r.correcta.signo;
+      } else if(r.correcta && 'escala' in r.correcta){
+        correcto = respuesta.escala === r.correcta.escala && respuesta.material === r.correcta.material;
+      }
+      mostrarResultado(correcto);
+    }
+
+    function mostrarResultado(correcto, msg){
+      clearInterval(timer);
+      const hist = $('#history');
+      const item = $el('div','option',`Reto ${idx+1}: ${correcto?'<b class="good">✔ Correcto</b>':'<b class="bad">✘ Incorrecto</b>'}${msg? ' – '+msg : ''}`);
+      hist.appendChild(item);
+      if(correcto) score+=10; $('#score').textContent = score;
+      bloquear();
+    }
+
+    function bloquear(){
+      // Deshabilitar inputs y habilitar siguiente
+      Array.from($('#qInputs').querySelectorAll('button, input, select')).forEach(el=>el.disabled=true);
+      $('#btnNext').disabled = false;
+    }
+
+    function siguiente(){
+      if(idx<RETOS.length-1){ idx++; renderReto(); }
+      else finalizar();
+    }
+
+    function finalizar(){
+      $('#qType').textContent = '¡Fin de los 6 retos!';
+      $('#qText').textContent = `Puntaje final: ${score} / 60`;
+      $('#qCanvas').innerHTML = '<div style="padding:16px;text-align:center">💡 Consejo: repasa vectores, momentos y lectura de planos para mejorar.</div>';
+      $('#qInputs').innerHTML = '';
+      $('#btnNext').disabled = true;
+    }
+
+    // --------- Eventos ---------
+    $('#btnStart').onclick = ()=>{ score=0; idx=0; $('#score').textContent=0; $('#history').innerHTML=''; generarRonda(); renderReto(); };
+    $('#btnNext').onclick = siguiente;
+  </script>
+</body>
+</html>
